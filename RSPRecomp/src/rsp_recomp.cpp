@@ -188,7 +188,11 @@ BranchTargets get_branch_targets(const std::vector<rabbitizer::InstructionRsp>& 
     BranchTargets ret;
     for (const auto& instr : instrs) {
         if (instr.isJumpWithAddress() || instr.isBranch()) {
-            ret.direct_targets.insert(instr.getBranchVramGeneric() & rsp_mem_mask);
+            // Direct branches encode *physical* IMEM addresses (0x000-0xFFF) in
+            // some ucodes while the instructions themselves are addressed in the
+            // 0x1000-based link space, so normalise the bank bit the same way
+            // indirect jump targets already are (see the jump_target switch).
+            ret.direct_targets.insert((instr.getBranchVramGeneric() | 0x1000) & rsp_mem_mask);
         }
         if (instr.doesLink()) {
             ret.indirect_targets.insert(instr.getVram() + 2 * instr_size);
@@ -236,7 +240,7 @@ bool process_instruction(size_t instr_index, const std::vector<rabbitizer::Instr
         }
     }
 
-    uint16_t branch_target = instr.getBranchVramGeneric() & rsp_mem_mask;
+    uint16_t branch_target = (instr.getBranchVramGeneric() | 0x1000) & rsp_mem_mask;
 
     // Output a comment with the original instruction
     if (instr.isBranch() || instr_id == InstrId::rsp_j) {

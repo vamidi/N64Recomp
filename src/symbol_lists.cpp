@@ -138,6 +138,12 @@ const std::unordered_set<std::string> N64Recomp::reimplemented_funcs {
     "__ull_rem",
     "__ull_to_d",
     "__ull_to_f",
+    // libgcc 64-bit division. N64ModernRuntime implements these natively in
+    // librecomp/src/math_routines.cpp under the same `_recomp` names, so the
+    // game's translated copy must not be emitted as well.
+    "__divdi3",
+    "__udivdi3",
+    "__umoddi3",
 };
 
 const std::unordered_set<std::string> N64Recomp::ignored_funcs {

@@ -901,13 +901,19 @@ int main(int argc, char** argv) {
             config.recomp_include
         );
 
+        // In symbols-file mode there is no ELF, so derive the name from the ROM
+        // that was actually read. Using elf_path unconditionally produced an
+        // empty stem, i.e. a bare ".z64" name.
+        const std::filesystem::path& rom_name_source =
+            config.elf_path.empty() ? config.rom_file_path : config.elf_path;
+
         fmt::print(lookup_file,
             "gpr get_entrypoint_address() {{ return (gpr)(int32_t)0x{:08X}u; }}\n"
             "\n"
             "const char* get_rom_name() {{ return \"{}\"; }}\n"
             "\n",
             static_cast<uint32_t>(config.entrypoint),
-            config.elf_path.filename().replace_extension(".z64").string()
+            rom_name_source.filename().replace_extension(".z64").string()
         );
     }
 
