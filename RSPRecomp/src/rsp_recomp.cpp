@@ -640,6 +640,18 @@ struct RSPRecompilerConfig {
     std::vector<uint32_t> extra_indirect_branch_targets;
     std::unordered_set<uint32_t> unsupported_instructions;
     std::vector<RSPRecompilerOverlaySlotConfig> overlay_slots;
+
+    // Boot handshake. Some ucodes (libultra aspMain) are written for the RSP
+    // boot microcode: handlers tail-jump into DMA helpers that return through
+    // `ra`, and the chunk refill returns through `a1`. Those registers are set
+    // by the boot, not by the ucode body, so a body-only recompilation has to
+    // restore them at the dispatch site.
+    struct Handshake {
+        bool enabled = false;
+        uint32_t dispatch_address = 0; // the `jr` that selects a handler
+        uint32_t ra_value = 0;
+        uint32_t a1_value = 0;
+    } handshake;
 };
 
 std::filesystem::path concat_if_not_empty(const std::filesystem::path& parent, const std::filesystem::path& child) {
@@ -730,6 +742,19 @@ bool read_config(const std::filesystem::path& config_path, RSPRecompilerConfig& 
         }
         else {
             throw toml::parse_error("Missing output_function_name in config file", config_data.source());
+        }
+
+        // Boot handshake (optional)
+        {
+            const std::optional<uint32_t> dispatch_address = config_data["abi_handshake_dispatch"].value<uint32_t>();
+            const std::optional<uint32_t> ra_value = config_data["abi_handshake_ra"].value<uint32_t>();
+            const std::optional<uint32_t> a1_value = config_data["abi_handshake_a1"].value<uint32_t>();
+            if (dispatch_address.has_value() && ra_value.has_value() && a1_value.has_value()) {
+                ret.handshake.enabled = true;
+                ret.handshake.dispatch_address = dispatch_address.value();
+                ret.handshake.ra_value = ra_value.value();
+                ret.handshake.a1_value = a1_value.value();
+            }
         }
 
         // Extra indirect branch targets (optional)
@@ -1070,6 +1095,15 @@ void create_function(const std::string& function_name, std::ofstream& output_fil
     }
     // Write each instruction
     for (size_t instr_index = 0; instr_index < instrs.size(); instr_index++) {
+        if (config.handshake.enabled && instrs[instr_index].getVram() == config.handshake.dispatch_address) {
+            fmt::print(output_file,
+                "    // Boot handshake: ACMD handlers tail-jump into DMA helpers that return\n"
+                "    // through ra, and the chunk refill returns through a1. The RSP boot\n"
+                "    // microcode leaves both pointing into this dispatcher.\n"
+                "    r31 = 0x{:04X};\n"
+                "    r5 = 0x{:04X};\n",
+                config.handshake.ra_value, config.handshake.a1_value);
+        }
         process_instruction(instr_index, instrs, output_file, branch_targets, config.unsupported_instructions, resume_targets, is_permutation, false, false);
     }
 
