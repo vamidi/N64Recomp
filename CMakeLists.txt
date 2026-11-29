@@ -112,6 +112,7 @@ target_include_directories(N64RecompElf PRIVATE
 
 target_link_libraries(N64RecompElf fmt)
 
+if (NOT SCARS_SWITCH)
 # N64 recompiler executable
 project(N64RecompCLI)
 add_executable(N64RecompCLI)
@@ -176,6 +177,8 @@ target_sources(RecompModMerger PRIVATE
 )
 
 target_link_libraries(RecompModMerger N64Recomp)
+endif()
+
 
 # Live recompiler
 project(LiveRecomp)
@@ -192,6 +195,7 @@ target_include_directories(LiveRecomp PRIVATE
 
 target_link_libraries(LiveRecomp N64Recomp)
 
+if (NOT SCARS_SWITCH)
 # Live recompiler test
 project(LiveRecompTest)
 add_executable(LiveRecompTest)
@@ -205,3 +209,4 @@ target_include_directories(LiveRecompTest PRIVATE
 )
 
 target_link_libraries(LiveRecompTest LiveRecomp)
+endif()
